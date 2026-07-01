@@ -1,0 +1,2 @@
+http://192.168.x.x     // IP fixe ESP32-CAM
+http://192.168.x.x     // IP fixe ESP32 Robot

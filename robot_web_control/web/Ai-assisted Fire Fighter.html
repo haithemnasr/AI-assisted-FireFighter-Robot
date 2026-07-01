@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Robot Pompier – Interface de contrôle</title>
+<style>
+:root{
+  --bg:#0f1724; --card:#0b1220; --accent:#ef4444; --ok:#10b981; --muted:#94a3b8;
+  --glass: rgba(255,255,255,0.03);
+}
+html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+body{background:linear-gradient(180deg,#071428 0%, #081428 100%); color:#e6eef8; padding:14px; box-sizing:border-box;}
+.wrap{max-width:1200px;margin:0 auto;display:grid;grid-template-columns: 1fr 360px;gap:16px;}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+h1{font-size:18px;margin:0}
+.info-small{color:var(--muted);font-size:13px}
+.videoCard{background:var(--card);border-radius:10px;padding:8px;box-shadow:0 6px 20px rgba(2,6,23,0.6);display:flex;flex-direction:column;gap:8px}
+.stream{background:#000;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:360px;position:relative}
+.stream img{width:100%;height:100%;object-fit:cover; display:block}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:8px;color:#e6eef8;cursor:pointer;min-width:84px;text-align:center;}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(90deg,#ef4444,#fb923c);color:#0b1220;font-weight:700}
+.big{font-size:16px;padding:12px 18px}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);padding:12px;border-radius:10px;box-shadow:0 6px 16px rgba(2,6,23,0.4)}
+.statusRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{padding:6px 10px;border-radius:999px;font-weight:700}
+.badge.ok{background:rgba(16,185,129,0.12);color:var(--ok);border:1px solid rgba(16,185,129,0.12)}
+.badge.warn{background:rgba(239,68,68,0.12);color:var(--accent)}
+.sensors{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sensorItem{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;font-size:14px}
+.log{height:150px;overflow:auto;background:rgba(0,0,0,0.22);padding:8px;border-radius:6px;font-family:monospace;font-size:12px}
+.overlayAlert{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .4s}
+.overlayAlert.show{opacity:1;pointer-events:none}
+.alertBox{padding:14px 20px;border-radius:12px;background:linear-gradient(90deg, rgba(239,68,68,0.95), rgba(245,158,11,0.95));color:white;font-weight:800;box-shadow:0 10px 30px rgba(239,68,68,0.18)}
+.footerRow{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:8px}
+.emStop{background:#ff0033;color:white;border-radius:10px;padding:10px 14px;font-weight:900;box-shadow:0 8px 26px rgba(255,0,51,0.14)}
+.controlsGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.small{font-size:13px;color:var(--muted)}
+#gridMap { display:block; width:100%; height:auto; background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); border-radius:6px; border:1px solid rgba(255,255,255,0.03); }
+.legend { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:13px; color:var(--muted); }
+.legend .key { width:12px; height:12px; border-radius:3px; display:inline-block; margin-right:6px; }
+.team-names {margin-top: 4px;font-size: 13px;color: #ffcc00;font-weight: bold;}
+@media(max-width:980px){.wrap{grid-template-columns:1fr;}.stream{min-height:260px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>🔥 AI-assisted Fire Fighter Robot – Interface de contrôle</h1>
+      <div class="info-small">Réseau local · Modèle : autonome + télécommandé</div>
+      <div class="team-names info-small">
+        Equipe Members : Haithem Nasr, Edris Ayari, Mayssa Fk, Tasnim khefifi, Sarra Mansour
+      </div>
+    </div>
+    <div class="info-small">IP robot : <span id="robotIp">--</span></div>
+  </header>
+
+  <div class="videoCard">
+    <div class="statusRow" style="justify-content:space-between">
+      <div>
+        <span class="badge" id="modeBadge">Mode : --</span>
+        <span style="margin-left:8px" class="small">IA : <strong id="iaState">--</strong></span>
+      </div>
+      <div class="statusRow">
+        <span class="small">Ping: <span id="ping">--</span> ms</span>
+        <span style="width:10px"></span>
+        <button class="btn" id="btnRefresh">Rafraîchir flux</button>
+      </div>
+    </div>
+
+    <div class="stream" id="streamWrap">
+      <img id="videoStream" alt="Flux vidéo en chargement" src="http://192.168.1.187:8000/video_feed" />
+      <div class="overlayAlert" id="alertOverlay">
+        <div class="alertBox">🔥 FIRE DETECTED – Extinction automatique en cours</div>
+      </div>
+    </div>
+
+    <!-- NEW: Sensor Display Card -->
+    <div class="card" style="margin-top:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div><strong>📊 Capteurs en temps réel</strong></div>
+        <div class="small">Mise à jour: 1s</div>
+      </div>
+      <div class="sensors">
+        <div class="sensorItem">
+          <div class="small">🔵 Ultrason Avant</div>
+          <strong id="ultraFront">--</strong> cm
+        </div>
+        <div class="sensorItem">
+          <div class="small">🔵 Ultrason Gauche</div>
+          <strong id="ultraLeft">--</strong> cm
+        </div>
+        <div class="sensorItem">
+          <div class="small">🔵 Ultrason Droit</div>
+          <strong id="ultraRight">--</strong> cm
+        </div>
+        <div class="sensorItem">
+          <div class="small">🔥 Flamme Avant</div>
+          <strong id="flammeFront">--</strong>
+        </div>
+        <div class="sensorItem">
+          <div class="small">🔥 Flamme Gauche</div>
+          <strong id="flammeLeft">--</strong>
+        </div>
+        <div class="sensorItem">
+          <div class="small">🔥 Flamme Droit</div>
+          <strong id="flammeRight">--</strong>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-top:10px;align-items:flex-start">
+      <div style="flex:1">
+        <div class="controls">
+          <div class="controlsGrid" style="flex:1">
+            <button class="btn big" onclick="cmd('forward')">▲ Forward</button>
+            <button class="btn big" onclick="cmd('left')">◀ Left</button>
+            <button class="btn big" onclick="cmd('right')">Right ▶</button>
+            <button class="btn big" onclick="cmd('backward')">▼ Back</button>
+            <button class="btn big" onclick="cmd('stop')">⏹ Stop</button>
+            <button class="btn big" onclick="cmd('spray')">💦 Spray</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="width:360px;">
+        <div class="card" style="margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Mode</strong></div>
+            <div>
+              <button class="btn" onclick="setMode('manual')">MANUAL</button>
+              <button class="btn primary" onclick="setMode('auto')">AUTO</button>
+            </div>
+          </div>
+          <div style="margin-top:10px;font-size:13px;color:var(--muted)">Bouton d'arrêt d'urgence :</div>
+          <div style="margin-top:8px"><button class="emStop" onclick="emergencyStop()">EMERGENCY STOP</button></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div><strong>Statut système</strong></div>
+            <div><span id="wifiBadge" class="badge ok">Wi-Fi</span></div>
+          </div>
+          <div style="margin-top:8px" class="small">Batterie: <span id="battery">--</span>%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footerRow">
+      <div class="small">Derniers événements :</div>
+      <div class="small">Statut connexion : <span id="connStatus">--</span></div>
+    </div>
+
+    <div style="margin-top:8px" class="log" id="eventLog"></div>
+  </div>
+
+  <aside class="side">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Carte (Grid Map)</strong></div>
+        <div class="small">15 × 15 par défaut</div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-direction:column;align-items:stretch">
+        <canvas id="gridMap" width="420" height="420" style="width:100%;border-radius:8px;background:rgba(255,255,255,0.02)"></canvas>
+        <div style="display:flex;gap:8px;justify-content:space-between;margin-top:6px">
+          <button class="btn" onclick="replayPath()">Replay path</button>
+          <button class="btn" onclick="clearMap()">Clear map</button>
+          <div class="small">Orient: <span id="orientLabel">N</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Historique détections</strong></div>
+        <div class="small">Dernière mise à jour : <span id="lastUpdate">--</span></div>
+      </div>
+      <div id="historyList" style="margin-top:8px;font-size:13px;color:var(--muted);max-height:220px;overflow:auto"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Paramètres</strong></div>
+      </div>
+      <div style="margin-top:8px;font-size:13px">
+        <label class="small">IP Robot :</label>
+        <input id="robotIpInput" style="width:100%;padding:8px;margin-top:6px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit" placeholder="http://192.168.1.50" />
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn" onclick="applyIp()">Appliquer</button>
+          <button class="btn" onclick="testPing()">Tester Ping</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+<script src="Ai-assisted Fire Fighter.js"></script>
+</body>
+</html>
